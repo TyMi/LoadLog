@@ -35,3 +35,9 @@ jobs:
         continue-on-error: true
         working-directory: frontend
         run: npm audit --omit=dev
+      # Eigener Schritt: Lücken in Build- und Testwerkzeugen betreffen nicht das ausgelieferte Image, wohl aber
+      # Entwicklungsrechner und den Build.
+      - name: Frontend-Entwicklungspakete (npm audit)
+        continue-on-error: true
+        working-directory: frontend
+        run: npm audit
