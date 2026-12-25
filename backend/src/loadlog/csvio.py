@@ -16,6 +16,11 @@ class CsvError(CodedError):
     pass
 
 
+def _int(text: str) -> int | None:
+    """Ganze Zahl aus höchstens neun Ziffern, sonst None. str.isdigit() lässt auch Zeichen wie "²" zu, an denen int() scheitert."""
+    return int(text) if re.fullmatch(r"[0-9]{1,9}", text) else None
+
+
 def _lines(raw: bytes) -> list[str]:
     text = raw.replace(b"\x00", b"").decode("latin-1")
     return [ln.strip() for ln in text.splitlines()]
@@ -35,7 +40,7 @@ class Report:
     @property
     def series_number(self) -> int | None:
         v = self.head.get("Series No")
-        return int(v[0]) if v and v[0].isdigit() else None
+        return _int(v[0]) if v else None
 
 
 def parse_report(raw: bytes) -> Report:
@@ -87,12 +92,13 @@ def report_to_series(rep: Report, units: DeviceUnits | None = None) -> Series:
     pf_col = next((c for c in rep.columns if c.startswith("PF")), None)
     shots = []
     for row in rep.rows:
-        if not row.get("Shot ID", "").isdigit():
+        shot_no = _int(row.get("Shot ID", ""))
+        if shot_no is None:
             continue
         try:
             shots.append(
                 Shot(
-                    number=int(row["Shot ID"]),
+                    number=shot_no,
                     taken_at=_parse_dt(row["Date"], row["Time"]),
                     weight_g=units.w(float(row.get("Proj. Weight", "0") or 0)),
                     v0_ms=units.v(float(row["V0"])),
