@@ -1,5 +1,6 @@
 """FastAPI-Anwendung: REST-API, Diagramme, PDF-Berichte, Auslieferung von Oberfläche und Handbuch."""
 
+import math
 import os
 import re
 import tempfile
@@ -117,9 +118,12 @@ class ExcludedIn(_Body):
 
 
 def shot_json(s) -> dict:
+    pf = s.power_factor
+    if pf is not None and not math.isfinite(pf):  # aus defekten Dateien; JSON kennt weder Infinity noch NaN
+        pf = None
     return {
         "number": s.number, "taken_at": s.taken_at.isoformat(), "weight_g": s.weight_g, "v0_ms": s.v0_ms,
-        "energy0_j": s.energy0_j, "power_factor": s.power_factor, "signal_strength": s.signal_strength,
+        "energy0_j": s.energy0_j, "power_factor": pf, "signal_strength": s.signal_strength,
         "excluded": s.excluded, "distances_m": s.distances_m, "velocities_ms": s.velocities_ms,
         "energies_j": s.energies_j, "mip": s.mip,
     }
