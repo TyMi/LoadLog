@@ -19,6 +19,9 @@ LB_IN2_TO_KG_M2 = 703.0696
 MIN_POINTS, MIN_SPAN_M = 4, 8.0
 BC_LO, BC_HI = 0.05, 2.0
 STEP_M = 1.0
+# Obergrenze für den Rechenaufwand einer Serie (Simulationsschritte je Durchlauf, alle Schüsse zusammen). Echte Serien brauchen
+# höchstens einige tausend; ohne Grenze legt eine Datei mit einer Distanz von Millionen Metern den Server lahm.
+MAX_STEPS = 20_000
 
 _TABLES = {
     "g1": ([p["Mach"] for p in TableG1], [p["CD"] for p in TableG1]),
@@ -66,6 +69,12 @@ def _points(shot: Shot) -> list[tuple[float, float]]:
     return pts
 
 
+def _steps(shot: Shot) -> float:
+    """Simulationsschritte, die ein Durchlauf über die Messpunkte des Schusses höchstens braucht."""
+    pts = _points(shot)
+    return len(pts) + (pts[-1][0] - pts[0][0]) / STEP_M if pts else 0.0
+
+
 def fit_shot(shot: Shot, model: str) -> float | None:
     """BC eines Schusses oder None, wenn zu wenige/zu kurze Messdaten vorliegen."""
     pts = _points(shot)
@@ -108,8 +117,10 @@ class BcResult:
 
 
 def series_bc(shots: list[Shot]) -> dict[str, dict]:
-    """Mittlerer BC (G1 und G7) über die gewerteten Schüsse einer Serie."""
+    """Mittlerer BC (G1 und G7) über die gewerteten Schüsse einer Serie; ohne Ergebnis, wenn der Aufwand MAX_STEPS übersteigt."""
     inc = [s for s in shots if not s.excluded]
+    if sum(map(_steps, inc)) > MAX_STEPS:
+        inc = []
     out = {}
     for model in ("g1", "g7"):
         vals = [b for s in inc if (b := fit_shot(s, model)) is not None]
